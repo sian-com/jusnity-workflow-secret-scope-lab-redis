@@ -1,0 +1,43 @@
+name: jusnity-workflow-secret-scope-lab
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lab_ci
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: lab_pg_root_demo_pass_change_me
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - ci-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d lab_ci"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [storage]
+
+  ci:
+    build: ./app
+    environment:
+      DATABASE_URL: postgresql://ci_app:ci_app_demo_pass@db:5432/lab_ci
+      LAB_DEV_A_TOKEN: ${LAB_DEV_A_TOKEN:-lab-dev-a-demo-token}
+      LAB_DEV_B_TOKEN: ${LAB_DEV_B_TOKEN:-lab-dev-b-demo-token}
+      LAB_REVIEWER_TOKEN: ${LAB_REVIEWER_TOKEN:-lab-reviewer-demo-token}
+      LAB_AUDITOR_TOKEN: ${LAB_AUDITOR_TOKEN:-lab-auditor-demo-token}
+    depends_on:
+      db:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:${LAB_PORT:-57460}:8000"
+    networks: [edge, storage]
+
+networks:
+  edge: {}
+  storage:
+    internal: true
+
+volumes:
+  ci-data: {}
